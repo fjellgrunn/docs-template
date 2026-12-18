@@ -1,6 +1,6 @@
 {
   "name": "@fjell/docs-template",
-  "version": "1.0.49-dev.0",
+  "version": "1.0.49",
   "description": "Shared documentation template for Fjell projects",
   "type": "module",
   "main": "dist/index.js",
