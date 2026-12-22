@@ -74,6 +74,41 @@ describe('copy-docs script', () => {
     expect(process.exit).not.toHaveBeenCalled();
   });
 
+  test('loads parent and sibling TypeScript helpers together from a relative cwd', async () => {
+    fs.mkdirSync(path.join(TEST_DIR, 'project with spaces', 'docs'), { recursive: true });
+    createTestFile('package.json', '{"type":"module"}');
+    createTestFile('shared.ts', "export const source = 'source file.md';");
+    createTestFile('project with spaces/helper.ts', "export const destination = 'docs/result.md';");
+    createTestFile('project with spaces/source file.md', 'helper data');
+    createTestFile('project with spaces/docs.config.js', 'original');
+    createTestFile('project with spaces/docs.config.ts', "import {source} from '../shared.js'; import {destination} from './helper.js'; export default {filesToCopy:[{source,destination}]};");
+    const project = path.join(TEST_DIR, 'project with spaces');
+    await copyDocs(path.relative(process.cwd(), project));
+    expect(process.exit).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(project, 'docs/result.md'), 'utf8')).toBe('helper data');
+    expect(fs.readFileSync(path.join(project, 'docs.config.js'), 'utf8')).toBe('original');
+    expect(fs.readdirSync(project).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
+  test('loads an existing relative JavaScript helper', async () => {
+    createTestFile('package.json', '{"type":"module"}');
+    createTestFile('helper.js', "export const source = 'README.md';");
+    createTestFile('README.md', 'javascript helper');
+    createTestFile('docs.config.ts', "import {source} from './helper.js'; export default {filesToCopy:[{source,destination:'docs/result.md'}]};");
+    await copyDocs(TEST_DIR);
+    expect(process.exit).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs/result.md'), 'utf8')).toBe('javascript helper');
+  });
+
+  test('cleans owned temporary output after a TypeScript error', async () => {
+    createTestFile('docs.config.js', 'original');
+    createTestFile('docs.config.ts', 'export default { broken: ; };');
+    await copyDocs(TEST_DIR);
+    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs.config.js'), 'utf8')).toBe('original');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
   test('exits with error if docs.config.ts is not found', async () => {
     await copyDocs(TEST_DIR);
     expect(console.error).toHaveBeenCalledWith('Error: docs.config.ts not found in current directory');
