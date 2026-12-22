@@ -38,10 +38,23 @@ export async function copyDocs(cwd?: string): Promise<void> {
         module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
       });
       let entry: string | undefined;
+      const preserveSourceMeta: TypeScript.TransformerFactory<TypeScript.SourceFile> = context => source => {
+        const originalJs = resolve(source.fileName).replace(/\.(?:mts|cts|tsx|ts)$/, '.js');
+        const visit: TypeScript.Visitor = node => {
+          if (ts.isPropertyAccessExpression(node) && ts.isMetaProperty(node.expression) &&
+              node.expression.keywordToken === ts.SyntaxKind.ImportKeyword && node.expression.name.text === 'meta') {
+            if (node.name.text === 'url') return ts.factory.createStringLiteral(pathToFileURL(originalJs).href);
+            if (node.name.text === 'filename') return ts.factory.createStringLiteral(originalJs);
+            if (node.name.text === 'dirname') return ts.factory.createStringLiteral(resolve(originalJs, '..'));
+          }
+          return ts.visitEachChild(node, visit, context);
+        };
+        return ts.visitNode(source, visit) as TypeScript.SourceFile;
+      };
       const result = program.emit(void 0, (name, text, bom, _error, sources) => {
         ts.sys.writeFile(name, text, bom);
         if (name.endsWith('.js') && sources?.some(source => resolve(source.fileName) === configPath)) entry = name;
-      });
+      }, void 0, false, { before: [preserveSourceMeta] });
       const diagnostics = ts.getPreEmitDiagnostics(program).concat(result.diagnostics);
       if (result.emitSkipped || diagnostics.some(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error) || !entry) {
         throw new Error(ts.formatDiagnosticsWithColorAndContext(diagnostics, {
