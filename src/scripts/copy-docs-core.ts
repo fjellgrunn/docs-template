@@ -1,6 +1,9 @@
-import { execSync } from 'child_process';
-import { join } from 'path';
-import { existsSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { basename, join, resolve } from 'path';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
+import { createRequire } from 'module';
+import { randomUUID } from 'crypto';
+import { pathToFileURL } from 'url';
 import type { DocsConfig } from '@fjell/docs-template';
 
 interface CompileError extends Error {
@@ -21,27 +24,25 @@ export async function copyDocs(cwd?: string): Promise<void> {
 
     console.log('Loading configuration from:', configPath);
 
-    // Compile TypeScript config to JavaScript first
-    const configJsPath: string = configPath.replace('.ts', '.js');
     console.log('Compiling TypeScript configuration...');
-
+    const tempDir = mkdtempSync(join(workingDir, '.copy-docs-'));
+    const configJsPath = join(workingDir, `.copy-docs-${randomUUID()}.js`);
+    let ownsConfig = false;
+    let config: DocsConfig;
     try {
-      execSync(`npx tsc ${configPath} --target es2022 --module esnext --moduleResolution bundler`, { cwd: workingDir });
-    } catch (error) {
-      const compileError = error as CompileError;
-      console.error('Failed to compile TypeScript configuration:', compileError.message);
-      process.exit(1);
-    }
-
-    // Import the compiled configuration with cache busting
-    const configJsUrl: string = `file://${configJsPath}?${Date.now()}`;
-    const { default: config }: { default: DocsConfig } = await import(configJsUrl);
-
-    // Clean up the compiled JavaScript file
-    try {
-      execSync(`rm ${configJsPath}`, { cwd: workingDir });
-    } catch {
-      // Ignore cleanup errors
+      let compiler: string;
+      try {
+        compiler = createRequire(join(resolve(workingDir), 'package.json')).resolve('typescript/bin/tsc');
+      } catch {
+        throw new Error('TypeScript is required. Install it locally with npm install --save-dev typescript.');
+      }
+      execFileSync(process.execPath, [compiler, configPath, '--target', 'es2022', '--module', 'esnext', '--moduleResolution', 'bundler', '--outDir', tempDir], { cwd: workingDir, stdio: 'pipe' });
+      writeFileSync(configJsPath, readFileSync(join(tempDir, 'docs.config.js')), { flag: 'wx' });
+      ownsConfig = true;
+      ({ default: config } = await import(pathToFileURL(resolve(configJsPath)).href));
+    } finally {
+      if (ownsConfig) rmSync(configJsPath, { force: true });
+      rmSync(tempDir, { recursive: true, force: true });
     }
 
     if (!config.filesToCopy || !Array.isArray(config.filesToCopy)) {
@@ -59,11 +60,13 @@ export async function copyDocs(cwd?: string): Promise<void> {
         continue;
       }
 
-      const command: string = `cp ${file.source} ${file.destination}`;
-      console.log(`Executing: ${command}`);
+      console.log(`Copying ${file.source} to ${file.destination}`);
 
       try {
-        execSync(command, { cwd: workingDir });
+        const source = resolve(workingDir, file.source);
+        let destination = resolve(workingDir, file.destination);
+        if (existsSync(destination) && statSync(destination).isDirectory()) destination = join(destination, basename(source));
+        copyFileSync(source, destination);
       } catch (error) {
         const copyError = error as CompileError;
         console.error(`Failed to copy ${file.source} to ${file.destination}:`, copyError.message);

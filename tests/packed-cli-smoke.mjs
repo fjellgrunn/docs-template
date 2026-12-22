@@ -19,11 +19,18 @@ try {
   writeFileSync(join(dir, 'README.md'), 'packed CLI marker\n');
   mkdirSync(join(dir, 'docs'));
   writeFileSync(join(dir, 'docs.config.ts'), "export default { filesToCopy: [{source: 'README.md', destination: 'docs/README.md'}] };\n");
+  writeFileSync(join(dir, 'docs.config.js'), 'preserve me');
   const run = spawnSync(cli, [], { cwd: dir, encoding: 'utf8' });
   assert.equal(run.status, 0, `CLI failed: ${run.error || run.stderr}`);
   assert.match(run.stdout, /Documentation files copied successfully/);
   assert.equal(readFileSync(join(dir, 'docs', 'README.md'), 'utf8'), 'packed CLI marker\n');
-  console.log('Packed CLI success and missing-config negative control passed');
+  assert.equal(readFileSync(join(dir, 'docs.config.js'), 'utf8'), 'preserve me');
+  rmSync(join(dir, 'node_modules', 'typescript'), { recursive: true, force: true });
+  const noTs = spawnSync(cli, [], { cwd: dir, encoding: 'utf8' });
+  assert.equal(noTs.status, 1, `missing TypeScript must exit 1: ${noTs.stderr}`);
+  assert.match(noTs.stderr, /npm install --save-dev typescript/);
+  assert.equal(readFileSync(join(dir, 'docs.config.js'), 'utf8'), 'preserve me');
+  console.log('Packed CLI success, preservation, missing-config and missing-TypeScript controls passed');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
