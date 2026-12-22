@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { copyDocs } from '../../src/scripts/copy-docs-core';
 
-const TEST_DIR = path.join(__dirname, 'test-project-dir-for-copy-docs');
+const TEST_DIR = path.join(__dirname, 'test project dir for copy docs');
 
 describe('copy-docs script', () => {
   const originalProcessExit = process.exit;
@@ -60,6 +60,17 @@ describe('copy-docs script', () => {
 
     expect(fs.existsSync(path.join(TEST_DIR, 'docs.config.js'))).toBe(false);
     expect(console.log).toHaveBeenCalledWith('Documentation files copied successfully!');
+    expect(process.exit).not.toHaveBeenCalled();
+  });
+
+  test('preserves an existing JavaScript config and copies filenames with spaces', async () => {
+    createTestFile('docs.config.js', 'original content');
+    createTestFile('source file.md', 'safe copy');
+    createDocsConfig([{ source: 'source file.md', destination: 'docs/destination file.md' }]);
+    await copyDocs(TEST_DIR);
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs.config.js'), 'utf8')).toBe('original content');
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs/destination file.md'), 'utf8')).toBe('safe copy');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
     expect(process.exit).not.toHaveBeenCalled();
   });
 
