@@ -100,6 +100,37 @@ describe('copy-docs script', () => {
     expect(fs.readFileSync(path.join(TEST_DIR, 'docs/result.md'), 'utf8')).toBe('javascript helper');
   });
 
+  test('resolves import.meta.url relative to the original config', async () => {
+    createTestFile('package.json', '{"type":"module"}');
+    createTestFile('source file.md', 'original location');
+    createTestFile('docs.config.ts', "import {fileURLToPath} from 'node:url'; export default {filesToCopy:[{source:fileURLToPath(new URL('./source file.md',import.meta.url)),destination:'docs/result.md'}]};");
+    await copyDocs(TEST_DIR);
+    expect(process.exit).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs/result.md'), 'utf8')).toBe('original location');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
+  test('preserves helper module metadata for TypeScript and JavaScript', async () => {
+    createTestFile('package.json', '{"type":"module"}');
+    fs.mkdirSync(path.join(TEST_DIR, 'helpers'));
+    createTestFile('helpers/source.md', 'adjacent helper asset');
+    createTestFile('helpers/helper.ts', `import {fileURLToPath} from 'node:url';
+      export const source = fileURLToPath(new URL('./source.md', import.meta.url));
+      export const filename = import.meta.filename; export const dirname = import.meta.dirname;`);
+    createTestFile('helpers/check.js', `export const filename = import.meta.filename;
+      export const dirname = import.meta.dirname;`);
+    createTestFile('docs.config.ts', `import {source,filename,dirname} from './helpers/helper.js';
+      import * as js from './helpers/check.js';
+      import {join} from 'node:path';
+      if (filename !== join(dirname, 'helper.js') || js.filename !== join(js.dirname, 'check.js') ||
+          dirname !== js.dirname) throw new Error('incorrect module metadata');
+      export default {filesToCopy:[{source,destination:'docs/result.md'}]};`);
+    await copyDocs(TEST_DIR);
+    expect(process.exit).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs/result.md'), 'utf8')).toBe('adjacent helper asset');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
   test('cleans owned temporary output after a TypeScript error', async () => {
     createTestFile('docs.config.js', 'original');
     createTestFile('docs.config.ts', 'export default { broken: ; };');
