@@ -35,7 +35,7 @@
   "scripts": {
     "lint": "eslint . --ext .ts --fix",
     "clean": "rm -rf dist",
-    "build": "npm run clean && npm run lint && node build.js",
+    "build": "npm run clean && npm run lint && node build.js && tsc --emitDeclarationOnly",
     "dev": "npx tsc --watch",
     "demo": "cd demo && npm install && npm run dev",
     "demo:build": "cd demo && npm install && npm run build",
