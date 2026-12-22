@@ -23,6 +23,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - run: node tests/packed-cli-smoke.mjs
       - uses: codecov/codecov-action@v5
         with:
           slug: getfjell/docs-template
