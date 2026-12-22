@@ -1,8 +1,7 @@
-import { execFileSync } from 'child_process';
 import { basename, join, resolve } from 'path';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from 'fs';
 import { createRequire } from 'module';
-import { randomUUID } from 'crypto';
+import type * as TypeScript from 'typescript';
 import { pathToFileURL } from 'url';
 import type { DocsConfig } from '@fjell/docs-template';
 
@@ -13,7 +12,7 @@ interface CompileError extends Error {
 export async function copyDocs(cwd?: string): Promise<void> {
   try {
     // Look for docs.config.ts in the current working directory
-    const workingDir: string = cwd || process.cwd();
+    const workingDir: string = resolve(cwd || process.cwd());
     const configPath: string = join(workingDir, 'docs.config.ts');
 
     if (!existsSync(configPath)) {
@@ -26,22 +25,31 @@ export async function copyDocs(cwd?: string): Promise<void> {
 
     console.log('Compiling TypeScript configuration...');
     const tempDir = mkdtempSync(join(workingDir, '.copy-docs-'));
-    const configJsPath = join(workingDir, `.copy-docs-${randomUUID()}.js`);
-    let ownsConfig = false;
     let config: DocsConfig;
     try {
-      let compiler: string;
+      let ts: typeof TypeScript;
       try {
-        compiler = createRequire(join(resolve(workingDir), 'package.json')).resolve('typescript/bin/tsc');
+        ts = createRequire(join(workingDir, 'package.json'))('typescript') as typeof TypeScript;
       } catch {
         throw new Error('TypeScript is required. Install it locally with npm install --save-dev typescript.');
       }
-      execFileSync(process.execPath, [compiler, configPath, '--target', 'es2022', '--module', 'esnext', '--moduleResolution', 'bundler', '--outDir', tempDir], { cwd: workingDir, stdio: 'pipe' });
-      writeFileSync(configJsPath, readFileSync(join(tempDir, 'docs.config.js')), { flag: 'wx' });
-      ownsConfig = true;
-      ({ default: config } = await import(pathToFileURL(resolve(configJsPath)).href));
+      const program = ts.createProgram([configPath], {
+        outDir: tempDir, noEmitOnError: true, allowJs: true, target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+      });
+      let entry: string | undefined;
+      const result = program.emit(void 0, (name, text, bom, _error, sources) => {
+        ts.sys.writeFile(name, text, bom);
+        if (name.endsWith('.js') && sources?.some(source => resolve(source.fileName) === configPath)) entry = name;
+      });
+      const diagnostics = ts.getPreEmitDiagnostics(program).concat(result.diagnostics);
+      if (result.emitSkipped || diagnostics.some(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error) || !entry) {
+        throw new Error(ts.formatDiagnosticsWithColorAndContext(diagnostics, {
+          getCanonicalFileName: name => name, getCurrentDirectory: () => workingDir, getNewLine: () => '\n',
+        }) || 'TypeScript did not emit the configuration.');
+      }
+      ({ default: config } = await import(pathToFileURL(entry).href));
     } finally {
-      if (ownsConfig) rmSync(configJsPath, { force: true });
       rmSync(tempDir, { recursive: true, force: true });
     }
 
