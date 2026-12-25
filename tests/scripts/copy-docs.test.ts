@@ -1,24 +1,31 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { createRequire } from 'node:module';
 import { copyDocs } from '../../src/scripts/copy-docs-core';
 
-const TEST_DIR = path.join(__dirname, 'test project dir for copy docs');
+const resolvePackage = createRequire(import.meta.url).resolve;
+let TEST_DIR: string;
 
 describe('copy-docs script', () => {
   const originalProcessExit = process.exit;
   const originalConsoleLog = console.log;
   const originalConsoleError = console.error;
 
+  const projectRoot = process.env.FJELL_TEST_PROJECT;
+  if (!projectRoot) throw new Error('Missing test project directory');
+  beforeAll(() => { fs.mkdirSync(projectRoot); });
+  afterAll(() => { fs.rmdirSync(projectRoot); });
+
   beforeEach(() => {
     process.exit = vi.fn() as any;
     console.log = vi.fn();
     console.error = vi.fn();
 
-    if (fs.existsSync(TEST_DIR)) {
-      fs.rmSync(TEST_DIR, { recursive: true, force: true });
-    }
-    fs.mkdirSync(TEST_DIR, { recursive: true });
+    // Reproduce a standalone CLI project with only its own compiler and typings.
+    TEST_DIR = fs.mkdtempSync(path.join(projectRoot, 'consumer '));
+    fs.mkdirSync(path.join(TEST_DIR, 'node_modules'));
+    fs.symlinkSync(path.dirname(resolvePackage('typescript/package.json')), path.join(TEST_DIR, 'node_modules/typescript'), 'junction');
     fs.mkdirSync(path.join(TEST_DIR, 'docs'));
   });
 
@@ -35,6 +42,11 @@ describe('copy-docs script', () => {
 
   const createTestFile = (name: string, content: string) => {
     fs.writeFileSync(path.join(TEST_DIR, name), content);
+  };
+
+  const addNodeTypes = () => {
+    fs.mkdirSync(path.join(TEST_DIR, 'node_modules/@types'));
+    fs.symlinkSync(path.dirname(resolvePackage('@types/node/package.json')), path.join(TEST_DIR, 'node_modules/@types/node'), 'junction');
   };
 
   const createDocsConfig = (filesToCopy: any) => {
@@ -103,7 +115,9 @@ describe('copy-docs script', () => {
   test('resolves import.meta.url relative to the original config', async () => {
     createTestFile('package.json', '{"type":"module"}');
     createTestFile('source file.md', 'original location');
-    createTestFile('docs.config.ts', "import {fileURLToPath} from 'node:url'; export default {filesToCopy:[{source:fileURLToPath(new URL('./source file.md',import.meta.url)),destination:'docs/result.md'}]};");
+    addNodeTypes();
+    createTestFile('docs.config.ts', `import {fileURLToPath, URL} from 'node:url';
+      export default {filesToCopy:[{source:fileURLToPath(new URL('./source file.md',import.meta.url)),destination:'docs/result.md'}]};`);
     await copyDocs(TEST_DIR);
     expect(process.exit).not.toHaveBeenCalled();
     expect(fs.readFileSync(path.join(TEST_DIR, 'docs/result.md'), 'utf8')).toBe('original location');
@@ -114,7 +128,8 @@ describe('copy-docs script', () => {
     createTestFile('package.json', '{"type":"module"}');
     fs.mkdirSync(path.join(TEST_DIR, 'helpers'));
     createTestFile('helpers/source.md', 'adjacent helper asset');
-    createTestFile('helpers/helper.ts', `import {fileURLToPath} from 'node:url';
+    addNodeTypes();
+    createTestFile('helpers/helper.ts', `import {fileURLToPath, URL} from 'node:url';
       export const source = fileURLToPath(new URL('./source.md', import.meta.url));
       export const filename = import.meta.filename; export const dirname = import.meta.dirname;`);
     createTestFile('helpers/check.js', `export const filename = import.meta.filename;
@@ -138,6 +153,80 @@ describe('copy-docs script', () => {
     expect(process.exit).toHaveBeenCalledWith(1);
     expect(fs.readFileSync(path.join(TEST_DIR, 'docs.config.js'), 'utf8')).toBe('original');
     expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
+  test('copies to an existing directory and preserves unrelated scratch folders', async () => {
+    createTestFile('package.json', '{"type":"commonjs"}');
+    fs.mkdirSync(path.join(TEST_DIR, '.copy-docs-keep'));
+    createTestFile('.copy-docs-keep/notes', 'user data');
+    createTestFile('A & B.md', 'two teams');
+    createTestFile('docs/A & B.md', 'stale');
+    createTestFile('docs.config.js', 'leave me alone');
+    createDocsConfig([{ source: 'A & B.md', destination: 'docs/' }]);
+    await copyDocs(TEST_DIR);
+    expect(process.exit).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs/A & B.md'), 'utf8')).toBe('two teams');
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs.config.js'), 'utf8')).toBe('leave me alone');
+    expect(fs.readFileSync(path.join(TEST_DIR, '.copy-docs-keep/notes'), 'utf8')).toBe('user data');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual(['.copy-docs-keep']);
+  });
+
+  test('a throwing configuration leaves adjacent generated and handwritten files alone', async () => {
+    createTestFile('docs.config.js', 'leave me alone');
+    createTestFile('paths.ts', "export const label = 'fixture error';");
+    createTestFile('paths.js', 'existing helper');
+    createTestFile('docs.config.ts', "import {label} from './paths.js'; throw new Error(label); export default {filesToCopy:[]};");
+    await copyDocs(TEST_DIR);
+    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(console.error).toHaveBeenCalledWith('Error copying documentation files:', 'fixture error');
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs.config.js'), 'utf8')).toBe('leave me alone');
+    expect(fs.readFileSync(path.join(TEST_DIR, 'paths.js'), 'utf8')).toBe('existing helper');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
+  test.each(['not-created/', 'source.md'])('stops on an invalid destination %s', async destination => {
+    createTestFile('source.md', 'original');
+    createTestFile('docs.config.js', 'existing');
+    createDocsConfig([{ source: 'source.md', destination }, { source: 'source.md', destination: 'docs/later.md' }]);
+    await copyDocs(TEST_DIR);
+    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(console.log).not.toHaveBeenCalledWith('Documentation files copied successfully!');
+    expect(fs.existsSync(path.join(TEST_DIR, 'docs/later.md'))).toBe(false);
+    expect(fs.existsSync(path.join(TEST_DIR, 'not-created'))).toBe(false);
+    expect(fs.readFileSync(path.join(TEST_DIR, 'docs.config.js'), 'utf8')).toBe('existing');
+    expect(fs.readFileSync(path.join(TEST_DIR, 'source.md'), 'utf8')).toBe('original');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
+  test('explains how to install a missing compiler and leaves no temporary state', async () => {
+    fs.unlinkSync(path.join(TEST_DIR, 'node_modules/typescript'));
+    createDocsConfig([]);
+    await copyDocs(TEST_DIR);
+    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(console.error).toHaveBeenCalledWith('Error copying documentation files:', expect.stringContaining('npm install --save-dev typescript'));
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
+  test('requires a filesToCopy array', async () => {
+    createTestFile('docs.config.ts', 'export default { filesToCopy: "file" };');
+    await copyDocs(TEST_DIR);
+    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(console.error).toHaveBeenCalledWith('Please add a filesToCopy array to your configuration');
+    expect(fs.readdirSync(TEST_DIR).filter(name => name.startsWith('.copy-docs-'))).toEqual([]);
+  });
+
+  test('warns on incomplete entries and copies the remaining valid ones', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      createTestFile('source.md', 'content');
+      createDocsConfig([{}, { source: 'source.md' }, { source: 'source.md', destination: 'docs/result.md' }]);
+      await copyDocs(TEST_DIR);
+      expect(process.exit).not.toHaveBeenCalled();
+      expect(warning).toHaveBeenCalledTimes(2);
+      expect(fs.readFileSync(path.join(TEST_DIR, 'docs/result.md'), 'utf8')).toBe('content');
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   test('exits with error if docs.config.ts is not found', async () => {

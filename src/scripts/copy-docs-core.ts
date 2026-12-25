@@ -1,5 +1,5 @@
 import { basename, join, resolve } from 'path';
-import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from 'fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import type * as TypeScript from 'typescript';
 import { pathToFileURL } from 'url';
@@ -18,7 +18,7 @@ export async function copyDocs(cwd?: string): Promise<void> {
     if (!existsSync(configPath)) {
       console.error('Error: docs.config.ts not found in current directory');
       console.error('Please run this command from a directory containing docs.config.ts');
-      process.exit(1);
+      return process.exit(1);
     }
 
     console.log('Loading configuration from:', configPath);
@@ -33,13 +33,21 @@ export async function copyDocs(cwd?: string): Promise<void> {
       } catch {
         throw new Error('TypeScript is required. Install it locally with npm install --save-dev typescript.');
       }
-      const program = ts.createProgram([configPath], {
+      // Compiled configurations are ESM even when the caller has type=commonjs.
+      // Only the freshly created output directory belongs to this invocation.
+      writeFileSync(join(tempDir, 'package.json'), '{"type":"module"}\n', { flag: 'wx' });
+      const options: TypeScript.CompilerOptions = {
         outDir: tempDir, noEmitOnError: true, allowJs: true, target: ts.ScriptTarget.ES2022,
         module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
-      });
+      };
+      // Resolve the caller's visible ambient types, including when invoked with a relative cwd.
+      const host = ts.createCompilerHost(options);
+      host.getCurrentDirectory = () => workingDir;
+      const program = ts.createProgram([configPath], options, host);
       let entry: string | undefined;
       const preserveSourceMeta: TypeScript.TransformerFactory<TypeScript.SourceFile> = context => source => {
-        const originalJs = resolve(source.fileName).replace(/\.(?:mts|cts|tsx|ts)$/, '.js');
+        const originalJs = resolve(source.fileName)
+          .replace(/\.mts$/, '.mjs').replace(/\.cts$/, '.cjs').replace(/\.tsx?$/, '.js');
         const visit: TypeScript.Visitor = node => {
           if (ts.isPropertyAccessExpression(node) && ts.isMetaProperty(node.expression) &&
               node.expression.keywordToken === ts.SyntaxKind.ImportKeyword && node.expression.name.text === 'meta') {
@@ -69,7 +77,7 @@ export async function copyDocs(cwd?: string): Promise<void> {
     if (!config.filesToCopy || !Array.isArray(config.filesToCopy)) {
       console.error('Error: No filesToCopy configuration found in docs.config.ts');
       console.error('Please add a filesToCopy array to your configuration');
-      process.exit(1);
+      return process.exit(1);
     }
 
     console.log('Copying documentation files...');
@@ -87,11 +95,15 @@ export async function copyDocs(cwd?: string): Promise<void> {
         const source = resolve(workingDir, file.source);
         let destination = resolve(workingDir, file.destination);
         if (existsSync(destination) && statSync(destination).isDirectory()) destination = join(destination, basename(source));
+        if (source === destination) throw new Error('The source and destination are the same file.');
+        if (/[\\/]$/.test(file.destination) && !existsSync(resolve(workingDir, file.destination))) {
+          throw new Error('Destination directory does not exist.');
+        }
         copyFileSync(source, destination);
       } catch (error) {
         const copyError = error as CompileError;
         console.error(`Failed to copy ${file.source} to ${file.destination}:`, copyError.message);
-        process.exit(1);
+        return process.exit(1);
       }
     }
 
@@ -99,6 +111,6 @@ export async function copyDocs(cwd?: string): Promise<void> {
   } catch (error) {
     const generalError = error as Error;
     console.error('Error copying documentation files:', generalError.message);
-    process.exit(1);
+    return process.exit(1);
   }
 }
