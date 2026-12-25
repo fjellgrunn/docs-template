@@ -1,0 +1,61 @@
+{
+  "format": "fjell.agent/1",
+  "id": "docs-template",
+  "title": "Documentation template",
+  "role": "docs-template",
+  "language": "typescript",
+  "distribution": {
+    "name": "@fjell/docs-template",
+    "channel": "npm",
+    "version": "1.0.50",
+    "entry": "AGENTS.md"
+  },
+  "decision": {
+    "when": "A package author needs a repeatable way to prepare documentation pages with shared styling and configuration.",
+    "skip": "The main Fjell website has its own build. Do not add this tool to applications that only consume data libraries.",
+    "boundary": "Compare the npm release with the GitHub tag and current working branch. A tag alone cannot prove that a CLI is available to install."
+  },
+  "integration": {
+    "surface": [
+      "DocsApp",
+      "renderDocsApp"
+    ],
+    "approach": "Check the actual npm export map, bundled CSS and copy-docs binary. Run the CLI only in a new sample project. Confirm that the documented navigation works and that the page can be used with a keyboard.",
+    "discovery": "Look in the exact installed package directory selected by the consumer's lockfile. Multiple copies can coexist."
+  },
+  "exercise": {
+    "task": "Check the installed template version and its documented exports. Generate a minimal demonstration in a fresh directory and build it there.",
+    "accept": "The output includes the expected theme and the consumer can load its public styles from the packaged export.",
+    "reject": "Try the clean consumer without the template source tree. Missing CLI files or implicit workspace imports must fail the check.",
+    "report": "Provide the installed version, entry point used, consumer build status and one narrow-screen keyboard check."
+  },
+  "evidence": {
+    "repository": "https://github.com/fjellgrunn/docs-template",
+    "revision": "e71f4639b694d12608ee5d645938cd41331168cd",
+    "referenceVersion": "1.0.48",
+    "path": "tests/components/DocsApp.test.tsx",
+    "sha256": "ee689f0e771caced09e02cadfbbd524af469e9c6a8c5447033a4afca3a5d779f",
+    "url": "https://github.com/fjellgrunn/docs-template/blob/e71f4639b694d12608ee5d645938cd41331168cd/tests/components/DocsApp.test.tsx",
+    "requirements": "Use Node.js 24 and the source lockfile. Run npm test separately for broader coverage. Some full test scripts also run formatting or generate output.",
+    "sourceCommands": [
+      "npm ci",
+      "npx --no-install vitest run tests/components/DocsApp.test.tsx"
+    ]
+  },
+  "related": [
+    "common-config",
+    "books"
+  ],
+  "reading": {
+    "integration": "agent/use.md",
+    "test": "agent/verify.md",
+    "workflow": "agent/SKILL.md",
+    "api": "agent/api.md"
+  },
+  "permissions": {
+    "instructions": "advisory",
+    "externalWrites": false,
+    "productionData": false,
+    "exampleData": "synthetic"
+  }
+}

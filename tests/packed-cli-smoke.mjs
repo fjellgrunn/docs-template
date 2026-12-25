@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { checkLibrary } from "./packed-library-smoke.mjs";
 
 // Run after npm run build; consume the archive as a separate npm project.
 const root = process.cwd();
@@ -24,6 +25,7 @@ try {
   assert.match(run.stdout, /Documentation files copied successfully/);
   assert.equal(readFileSync(join(dir, 'docs', 'README.md'), 'utf8'), 'packed CLI marker\n');
   console.log('Packed CLI success and missing-config negative control passed');
+  checkLibrary(dir);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

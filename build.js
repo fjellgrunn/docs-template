@@ -2,21 +2,17 @@ import { build } from 'esbuild';
 import { createReactConfig } from '@fjell/common-config/esbuild/react';
 import { createCliConfig } from '@fjell/common-config/esbuild/cli';
 import { createLibraryConfig } from '@fjell/common-config/esbuild/library';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'fs';
 
 // Copy CSS files to dist (custom logic preserved)
 const copyCSS = () => {
   const cssFiles = ['src/styles/base.css', 'src/styles/themes.css'];
-  let allCSS = '';
+  const allCSS = cssFiles.map(file => readFileSync(file, 'utf8')).join('\n');
 
-  cssFiles.forEach(file => {
-    if (existsSync(file)) {
-      const content = readFileSync(file, 'utf8');
-      allCSS += content + '\n';
-    }
-  });
-
-  writeFileSync('dist/index.css', allCSS);
+  writeFileSync('dist/index.css', allCSS + '\n');
+  copyFileSync('src/styles/pano.png', 'dist/pano.png');
+  // The stylesheet is a side-effect-only export for CSS-aware bundlers.
+  writeFileSync('dist/index.css.d.ts', 'export {};\n');
   console.log('CSS files bundled to dist/index.css');
 };
 
@@ -34,6 +30,11 @@ async function buildLib() {
         '.jpeg': 'file',
         '.gif': 'file',
         '.svg': 'file'
+      },
+      // Native ESM requires a concrete filename for the external theme export.
+      alias: {
+        'react-syntax-highlighter/dist/esm/styles/prism':
+          'react-syntax-highlighter/dist/esm/styles/prism/index.js'
       },
       splitting: false,
       tsconfig: './tsconfig.json',

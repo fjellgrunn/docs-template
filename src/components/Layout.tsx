@@ -1,6 +1,6 @@
 import React from 'react'
-import { DocsConfig } from '../types'
-import { Header } from './Header'
+import { DocsConfig } from '../types/index.js'
+import { Header } from './Header.js'
 
 interface LayoutProps {
   config: DocsConfig

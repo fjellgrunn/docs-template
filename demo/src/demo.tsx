@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { DocsApp } from '../../src/components/DocsApp'
 import { DocsConfig } from '../../src/types'
+import '../../src/styles/base.css'
 
 const demoConfig: DocsConfig = {
   projectName: 'Fjell Demo',
