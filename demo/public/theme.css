@@ -1,7 +1,103 @@
-/* Demo Project Theme */
-.brand-demo {
-  --color-accent: #667EEA;
-  --color-accent-light: #764BA2;
-  --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  --gradient-text: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #9f7aea 100%);
+/* The example overrides only the demo theme. */
+.docs-app.brand-demo {
+  --header-height: 84px;
+  --sidebar-width: clamp(222px, 24vw, 286px);
+  --content-max-width: 920px;
+  --color-accent: #075850;
+  --color-text: #163231;
+  --color-text-light: #485e5c;
+  --color-text-muted: #516664;
+  --gradient-primary: linear-gradient(135deg, #075850, #103937);
+  --gradient-text: linear-gradient(135deg, #075850, #103937);
+  --transition-smooth: none;
+}
+.brand-demo *,
+.brand-demo *::before,
+.brand-demo *::after {
+  animation: none !important;
+}
+.brand-demo .header-background,
+.brand-demo .mobile-menu-button,
+.brand-demo .page-title,
+.brand-demo .page-subtitle {
+  display: none;
+}
+.brand-demo .header {
+  background: #103937;
+  padding: 0;
+  height: var(--header-height);
+}
+.brand-demo .header-container { padding: 0 clamp(1rem, 3vw, 3rem); height: 100%; }
+.brand-demo .brand { margin: 0; gap: .3rem; }
+.brand-demo .brand-default {
+  -webkit-text-fill-color: #f5c369;
+  margin-left: .22em;
+}
+.brand-demo .brand-title { font-size: 1.6rem; text-shadow: none; }
+.brand-demo .brand-tagline { font-size: .9rem; color: white; }
+.brand-demo .header-actions { gap: .65rem; }
+.brand-demo .header-actions a {
+  padding: .6rem .9rem;
+  color: white;
+  border: 1px solid #7a9b98;
+  background: none;
+  box-shadow: none;
+}
+.brand-demo .sidebar {
+  background: white;
+  box-shadow: none;
+  border-color: #cfdfdc;
+}
+.brand-demo .nav-item {
+  color: #163231;
+  padding: .95rem 1.5rem;
+}
+.brand-demo .nav-item.active {
+  color: #075850;
+  border-left-color: #075850;
+  background: #e7f4f1;
+}
+.brand-demo .nav-subtitle, .brand-demo .sidebar-footer { color: #455f5b; }
+.brand-demo .main-content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: #fcfdfc;
+}
+.brand-demo .content { padding: clamp(1.15rem, 3.5vw, 3.3rem); }
+.brand-demo .content-header { margin-bottom: 1.1rem; }
+.brand-demo .breadcrumb { flex-wrap: wrap; }
+.brand-demo .markdown-content h1, .brand-demo .markdown-content h2 {
+  color: #103937;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  letter-spacing: -.03em;
+  margin: 1.25em 0 .5em;
+}
+.brand-demo .markdown-content h1 {
+  margin-top: 0;
+  font-size: clamp(1.7rem, 3.3vw, 2.5rem);
+}
+.brand-demo .markdown-content h2 { font-size: clamp(1.35rem, 2.6vw, 1.9rem); }
+.brand-demo .markdown-content table { table-layout: fixed; width: 100%; }
+.brand-demo .markdown-content th, .brand-demo .markdown-content td { padding: .65rem; }
+.brand-demo .markdown-content pre { max-width: 100%; overflow-x: auto; }
+.brand-demo .markdown-content pre > div { margin: 0 !important; }
+.brand-demo :focus-visible { outline: solid 3px #b66200; outline-offset: -3px; }
+.brand-demo .header :focus-visible { outline-color: #ffd27b; }
+@media (max-width: 767px) {
+  .docs-app.brand-demo { --header-height: 68px; --sidebar-width: min(285px, 87vw); }
+  .brand-demo .sidebar:not(.sidebar-open) { visibility: hidden; }
+  .brand-demo .brand-tagline { display: none; }
+  .brand-demo .menu-toggle { width: 44px; height: 44px; }
+  .brand-demo .markdown-content table { font-size: .88rem; }
+  .brand-demo .markdown-content td, .brand-demo .markdown-content th { padding: .4rem; }
+}
+.brand-demo .markdown-content p { text-align: start; }
+.brand-demo .markdown-content .token { color: #173f46 !important; }
+.brand-demo .markdown-content .token.keyword,
+.brand-demo .markdown-content .token.function { color: #095c55 !important; }
+.brand-demo .markdown-content .token.string { color: #8e4900 !important; }
+@media (min-width: 768px) {
+  .brand-demo .header-actions { display: flex; }
 }

@@ -5,14 +5,15 @@ import { DocsConfig } from '../../src/types'
 import '../../src/styles/base.css'
 
 const demoConfig: DocsConfig = {
-  projectName: 'Fjell Demo',
+  projectName: 'Fjell Docs',
   basePath: '/',
-  port: 3000,
+  port: 3001,
+  filesToCopy: [],
   branding: {
     theme: 'demo',
-    tagline: 'Testing the Beautiful Animated Header Design',
+    tagline: 'React components for Markdown documentation',
     backgroundImage: '/pano.png', // Custom background image - can be overridden
-    github: 'https://github.com/getfjell/docs-template',
+    github: 'https://github.com/fjellgrunn/docs-template',
     npm: 'https://www.npmjs.com/package/@fjell/docs-template'
   },
   sections: [
@@ -24,14 +25,14 @@ const demoConfig: DocsConfig = {
     },
     {
       id: 'features',
-      title: 'Features',
-      subtitle: 'Template capabilities',
+      title: 'Sections',
+      subtitle: 'Navigation and Markdown files',
       file: '/demo-content/features.md'
     },
     {
       id: 'styling',
       title: 'Styling',
-      subtitle: 'Visual design elements',
+      subtitle: 'CSS and responsive layout',
       file: '/demo-content/styling.md'
     },
     {
@@ -43,7 +44,7 @@ const demoConfig: DocsConfig = {
   ],
   version: {
     source: 'manual',
-    value: '1.0.4'
+    value: '1.0.50'
   }
 }
 

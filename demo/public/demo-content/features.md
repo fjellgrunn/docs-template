@@ -1,60 +1,28 @@
-# Template Features
+# Sections and navigation
 
-## Header Design Elements
+The order of `config.sections` sets the order of the navigation. The first entry is the initial selection when the URL has no recognized section ID. Keep IDs stable so existing links continue to open the same page.
 
-### Animated Background
-The header features a slowly panning panoramic background image with a 60-second animation cycle. This creates an engaging, dynamic feel while remaining subtle and professional.
+## Section fields
 
-### Brand Title Styling
-Project names are automatically split and styled:
-- First word: Clean white text
-- Additional words: Gradient rainbow effect with drop shadow
-- Fully responsive typography
+| Field | Example | Purpose |
+| --- | --- | --- |
+| `id` | `queries` | Identifies the section in links and content transforms. |
+| `title` | Queries | Labels the entry in the navigation. |
+| `subtitle` | Filter by account | Describes the operation. |
+| `file` | `/demo-content/queries.md` | Gives the browser a URL to request. |
 
-### Interactive Elements
-All header elements include smooth hover animations:
-- Version badge with shimmer effect
-- Action buttons with lift and glow
-- Mobile menu with clean transitions
+## File loading
 
-## Navigation System
+The application fetches the configured documents on startup. A loader error can leave fallback text on screen. Check the HTTP status and body when a page has unexpected content. A server that returns the application HTML for every path can mask a missing Markdown file.
 
-### Sidebar Navigation
-- Fixed position sidebar with backdrop blur
-- Section-based organization
-- Active state highlighting
-- Mobile-responsive collapse
+## Rendering
 
-### Content Rendering
-- Full markdown support with syntax highlighting
-- Image click-to-expand functionality
-- Responsive content layout
-- Loading states and animations
+The renderer supports GitHub Flavored Markdown, including tables and lists. Put a language name after the opening fence to highlight a code block. For example, this query selects a single entry by its account and local ID.
 
-## Configuration Options
-
-### Branding Configuration
-```typescript
-branding: {
-  theme: 'your-theme',
-  tagline: 'Your project tagline',
-  github: 'https://github.com/your/repo',
-  npm: 'https://npmjs.com/package/your-package'
-}
+```sql
+SELECT cents
+FROM entries
+WHERE account_id = 'A' AND entry_id = 0;
 ```
 
-### Version Management
-```typescript
-version: {
-  source: 'manual' | 'env' | 'package.json',
-  value?: string,
-  envVar?: string
-}
-```
-
-### Section Organization
-Each documentation section can be configured with:
-- Unique identifier
-- Display title and subtitle
-- Markdown file source
-- Custom content processing
+The renderer displays the SQL. Your database client executes it separately.
