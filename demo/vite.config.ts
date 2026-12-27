@@ -16,6 +16,6 @@ export default defineConfig({
     open: true
   },
   define: {
-    __APP_VERSION__: JSON.stringify('1.0.4-demo')
+    __APP_VERSION__: JSON.stringify('1.0.50')
   }
 })

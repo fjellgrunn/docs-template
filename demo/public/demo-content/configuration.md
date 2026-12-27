@@ -1,141 +1,41 @@
-# Configuration Guide
+# Configure a documentation site
 
-## Basic Setup
-
-To use the Fjell Documentation Template, create a configuration object:
+Define a `DocsConfig` in your application and pass it to `renderDocsApp`. This example uses one Markdown file and a fixed version label.
 
 ```typescript
-import { DocsConfig } from '@fjell/docs-template'
+import type { DocsConfig } from '@fjell/docs-template'
 
-const config: DocsConfig = {
-  projectName: 'My Project',
+export const config: DocsConfig = {
+  projectName: 'Accounts API',
   basePath: '/',
-  port: 3000,
+  port: 3001,
+  filesToCopy: [],
   branding: {
-    theme: 'my-theme',
-    tagline: 'My amazing project tagline',
-    backgroundImage: '/my-custom-background.jpg', // Optional: custom header background
-    github: 'https://github.com/myorg/myproject',
-    npm: 'https://npmjs.com/package/my-package'
+    theme: 'accounts',
+    tagline: 'Create, read and update entries'
   },
-  sections: [
-    {
-      id: 'overview',
-      title: 'Overview',
-      subtitle: 'Getting started',
-      file: '/docs/overview.md'
-    }
-  ],
-  version: {
-    source: 'package.json'
-  }
+  sections: [{
+    id: 'queries',
+    title: 'Queries',
+    subtitle: 'Filter by account',
+    file: '/docs/queries.md'
+  }],
+  version: { source: 'manual', value: '1.0.0' }
 }
 ```
 
-## Required Assets
+## Asset paths
 
-### Background Image
-The template uses a configurable background image for the animated header.
+In a Vite project deployed at the origin root, put the example file at `public/docs/queries.md`. Check that `/docs/queries.md` returns the file in the production build. For a site served under a subdirectory, include that prefix in the asset URL.
 
-**Default Setup:**
-Place a panoramic background image at:
-```
-/public/pano.png
-```
+## Version label
 
-**Custom Background:**
-You can override the default background in your configuration:
-```typescript
-branding: {
-  backgroundImage: '/custom-background.jpg'
-}
-```
+Use `manual` for a literal version. With `package.json`, inject the package version into `window.__APP_VERSION__` during the build. The browser does not read the project manifest at runtime. For `env`, provide a public build value for the specified variable.
 
-The image should be:
-- **Aspect ratio**: Wide panoramic (2:1 or 3:1 recommended)
-- **Resolution**: At least 1920px wide
-- **Format**: PNG, JPG, or WebP
-- **Content**: Landscape, architecture, or abstract patterns work well
+## Copying files
 
-### Icon (Optional)
-Add a project icon at:
-```
-/public/fjell-icon.svg
-```
+The `copy-docs` CLI loads `docs.config.ts` using the project’s TypeScript compiler. Each entry in `filesToCopy` has a literal source and destination. Create destination directories first. A copy can overwrite an existing file. Test in a disposable project before adopting it in a build.
 
-## Advanced Configuration
+## Content processing
 
-### Custom Content Processing
-```typescript
-customContent: {
-  'section-id': (content: string) => {
-    // Process the markdown content
-    return processedContent
-  }
-}
-```
-
-### Theme Customization
-
-**Creating Your Own Theme:**
-Each project should define its own theme instead of relying on template themes.
-
-Create a `theme.css` file in your docs directory:
-```css
-/* Your Project Theme */
-.brand-your-project {
-  --color-accent: #667EEA;
-  --color-accent-light: #764BA2;
-  --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  --gradient-text: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #9f7aea 100%);
-}
-```
-
-Include it in your HTML:
-```html
-<link rel="stylesheet" href="/theme.css">
-```
-
-Configure the theme name:
-```typescript
-branding: {
-  theme: 'your-project', // Matches .brand-your-project
-  tagline: 'Your tagline'
-}
-```
-
-### Version Sources
-1. **Manual**: Specify version directly
-2. **Environment**: Read from environment variable
-3. **Package.json**: Auto-detect from package.json
-
-## Integration Examples
-
-### With Vite
-```typescript
-// vite.config.ts
-export default defineConfig({
-  // ... your config
-  define: {
-    __APP_VERSION__: JSON.stringify(process.env.npm_package_version)
-  }
-})
-```
-
-### With Next.js
-```typescript
-// next.config.js
-module.exports = {
-  env: {
-    APP_VERSION: process.env.npm_package_version
-  }
-}
-```
-
-## Deployment
-
-The template works with any static hosting:
-- **Vercel**: Zero configuration
-- **Netlify**: Automatic builds
-- **GitHub Pages**: Static site generation
-- **Custom hosting**: Standard HTML/CSS/JS output
+Use `customContent` to provide a function for one section ID. It receives the source string before Markdown rendering. Check its output with a heading, a code block and an empty file.
